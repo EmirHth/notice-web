@@ -1,6 +1,8 @@
 import axios from "axios";
 
-export const API_BASE = "http://localhost:8080";
+// Backend origin. In production (e.g. Vercel) set VITE_API_BASE to the public
+// backend URL; locally it falls back to the dev server on :8080.
+export const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8080";
 
 export const api = axios.create({
   baseURL: API_BASE,
