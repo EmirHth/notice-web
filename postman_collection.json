@@ -1,0 +1,330 @@
+{
+  "info": {
+    "name": "Community Network - News & Announcements API",
+    "_postman_id": "8f2b1c40-3a11-4e2a-9c1a-community0001",
+    "description": "REST API collection for the Community Network news & announcements management system.\n\nFEATURES\n- Session-based authentication (JSESSIONID, HttpOnly cookie).\n- CSRF protected: before every POST/PUT/DELETE, a collection-level pre-request script automatically calls /api/auth/csrf and populates the X-XSRF-TOKEN header. Nothing to do manually.\n- Cookies (JSESSIONID) are carried automatically by the Postman cookie jar.\n\nRECOMMENDED ORDER\n1) Auth > Login (Admin) -> opens an ADMIN session.\n2) Run the create/list/update/delete requests under News / Announcements.\n3) To test the member flow, run Auth > Login (User); calling an ADMIN-only endpoint then returns 403 (role protection).\n\nDEMO ACCOUNTS\n- admin@dernek.com / admin123 (ADMIN)\n- user@dernek.com  / user123  (USER)\n\nNOTE: Announcement create/update use multipart/form-data; attach a file to the 'image' field in Postman (optional).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Fetch a fresh CSRF token before mutating requests and place it in the header.",
+          "const method = pm.request.method.toUpperCase();",
+          "const mutating = ['POST', 'PUT', 'DELETE', 'PATCH'].includes(method);",
+          "if (!mutating) { return; }",
+          "const base = pm.variables.get('baseUrl');",
+          "pm.sendRequest({ url: base + '/api/auth/csrf', method: 'GET' }, function (err, res) {",
+          "  if (err) { console.log('Failed to obtain CSRF token:', err); return; }",
+          "  try {",
+          "    const token = res.json().token;",
+          "    pm.collectionVariables.set('xsrfToken', token);",
+          "  } catch (e) { console.log('CSRF parse error:', e); }",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "xsrfToken", "value": "", "type": "string" },
+    { "key": "newsId", "value": "", "type": "string" },
+    { "key": "announcementId", "value": "", "type": "string" },
+    { "key": "imageFileName", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Get CSRF Token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/auth/csrf", "host": ["{{baseUrl}}"], "path": ["api", "auth", "csrf"] },
+            "description": "Returns the CSRF token and sets the XSRF-TOKEN cookie.\n\n200 -> { \"token\": \"...\", \"parameterName\": \"_csrf\", \"headerName\": \"X-XSRF-TOKEN\" }\n\nUsually you do not need to call this manually; the pre-request script does it for you."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().token;",
+                  "pm.collectionVariables.set('xsrfToken', t);",
+                  "pm.test('token present', () => pm.expect(t).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Register (new USER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new.member@example.org\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] },
+            "description": "Registers a new user. The role is always assigned as USER on the server (self-assignment is not allowed).\n\nRequest: { email, password }\n201 -> { \"email\": \"...\", \"role\": \"USER\" }\n400 -> email already exists / validation error"
+          },
+          "response": []
+        },
+        {
+          "name": "Login (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@dernek.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] },
+            "description": "Logs in with email + password. On success a server session is created and a JSESSIONID cookie (HttpOnly) is returned.\n\nRequest: { email, password }\n200 -> { \"email\": \"...\", \"role\": \"ADMIN\" }\n401 -> invalid email or password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 login', () => pm.response.to.have.status(200));",
+                  "pm.test('role ADMIN', () => pm.expect(pm.response.json().role).to.eql('ADMIN'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Login (User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@dernek.com\",\n  \"password\": \"user123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] },
+            "description": "Logs in with the USER role. Calling any ADMIN-only endpoint afterwards returns 403 (Forbidden)."
+          },
+          "response": []
+        },
+        {
+          "name": "Me (current session)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/auth/me", "host": ["{{baseUrl}}"], "path": ["api", "auth", "me"] },
+            "description": "Returns the currently authenticated user.\n200 -> { email, role }\n401 -> not authenticated"
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] },
+            "description": "Ends the session and clears the JSESSIONID cookie.\n200 -> success"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "News",
+      "item": [
+        {
+          "name": "List News",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/news", "host": ["{{baseUrl}}"], "path": ["api", "news"] },
+            "description": "Lists all news items. Requires authentication (ADMIN or USER).\n\n200 -> [ { id, type:\"NEWS\", title, content, validUntil, link, image:null } ]\n401 -> not authenticated"
+          },
+          "response": []
+        },
+        {
+          "name": "Get News by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/news/{{newsId}}", "host": ["{{baseUrl}}"], "path": ["api", "news", "{{newsId}}"] },
+            "description": "Fetches a single news item.\n200 -> EventResponse\n404 -> not found"
+          },
+          "response": []
+        },
+        {
+          "name": "Create News (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Annual General Meeting\",\n  \"content\": \"The annual general meeting will be held next month.\",\n  \"validUntil\": \"2026-08-01\",\n  \"link\": \"https://example.org/news/agm\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/news", "host": ["{{baseUrl}}"], "path": ["api", "news"] },
+            "description": "Creates a news item. ADMIN only.\n\nRequest (NewsRequest): { title*, content, validUntil (yyyy-MM-dd), link }\n201 -> EventResponse\n400 -> title is required\n403 -> not an ADMIN"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json().id;",
+                  "if (id) pm.collectionVariables.set('newsId', id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update News (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Annual General Meeting (updated)\",\n  \"content\": \"The meeting date has been updated.\",\n  \"validUntil\": \"2026-09-15\",\n  \"link\": \"https://example.org/news/agm\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/news/{{newsId}}", "host": ["{{baseUrl}}"], "path": ["api", "news", "{{newsId}}"] },
+            "description": "Updates a news item. ADMIN only.\n200 -> updated EventResponse\n404 -> not found"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete News (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/news/{{newsId}}", "host": ["{{baseUrl}}"], "path": ["api", "news", "{{newsId}}"] },
+            "description": "Deletes a news item. ADMIN only.\n204 -> deleted\n404 -> not found"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Announcements",
+      "item": [
+        {
+          "name": "List Announcements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/announcements", "host": ["{{baseUrl}}"], "path": ["api", "announcements"] },
+            "description": "Lists all announcements. Requires authentication.\n200 -> [ { id, type:\"ANNOUNCEMENT\", title, content, validUntil, link:null, image } ]"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Announcement by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/announcements/{{announcementId}}", "host": ["{{baseUrl}}"], "path": ["api", "announcements", "{{announcementId}}"] },
+            "description": "Fetches a single announcement.\n200 -> EventResponse\n404 -> not found"
+          },
+          "response": []
+        },
+        {
+          "name": "Create Announcement (ADMIN, multipart)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Holiday Closure", "type": "text" },
+                { "key": "content", "value": "The office will be closed during the holiday.", "type": "text" },
+                { "key": "validUntil", "value": "2026-09-01", "type": "text" },
+                { "key": "image", "type": "file", "src": [], "description": "Optional image (png/jpg/gif/webp, max 5MB). Select a file in Postman." }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/api/announcements", "host": ["{{baseUrl}}"], "path": ["api", "announcements"] },
+            "description": "Creates an announcement (multipart/form-data). ADMIN only.\n\nFields: title* (text), content (text), validUntil (text, yyyy-MM-dd), image (file, optional).\nDo NOT set the Content-Type header manually; Postman sets it automatically for form-data.\n\n201 -> EventResponse (image: stored file name)\n400 -> title required / invalid file type\n403 -> not an ADMIN"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "if (b.id) pm.collectionVariables.set('announcementId', b.id);",
+                  "if (b.image) pm.collectionVariables.set('imageFileName', b.image);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update Announcement (ADMIN, multipart)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Holiday Closure (updated)", "type": "text" },
+                { "key": "content", "value": "Working hours have been updated.", "type": "text" },
+                { "key": "validUntil", "value": "2026-09-05", "type": "text" },
+                { "key": "image", "type": "file", "src": [], "description": "If a new image is selected the old one is deleted. Leave empty to keep the current image." }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/api/announcements/{{announcementId}}", "host": ["{{baseUrl}}"], "path": ["api", "announcements", "{{announcementId}}"] },
+            "description": "Updates an announcement (multipart). ADMIN only. If a new 'image' is selected the previous file is deleted from disk.\n200 -> EventResponse\n404 -> not found"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Announcement (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-XSRF-TOKEN", "value": "{{xsrfToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/announcements/{{announcementId}}", "host": ["{{baseUrl}}"], "path": ["api", "announcements", "{{announcementId}}"] },
+            "description": "Deletes an announcement and its image (if any). ADMIN only.\n204 -> deleted"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Uploaded Image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/uploads/{{imageFileName}}", "host": ["{{baseUrl}}"], "path": ["uploads", "{{imageFileName}}"] },
+            "description": "Serves an uploaded announcement image from the file system.\nGET /uploads/{fileName}\n200 -> image/*  (no authentication required)"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+spring.application.name=announcementlibrary
+
+# =========================
+# DATABASE (PostgreSQL / Neon)
+# Copy this file to application.properties and fill in real values, OR provide
+# them via environment variables (recommended for production / deployments).
+# =========================
+
+spring.datasource.url=${DATABASE_URL:jdbc:postgresql://localhost:5432/neondb?sslmode=require}
+spring.datasource.username=${DATABASE_USERNAME:neondb_owner}
+spring.datasource.password=${DATABASE_PASSWORD:CHANGE_ME}
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# =========================
+# HIKARICP CONNECTION POOL
+# =========================
+spring.datasource.hikari.pool-name=annlib-pool
+spring.datasource.hikari.maximum-pool-size=10
+spring.datasource.hikari.minimum-idle=2
+spring.datasource.hikari.connection-timeout=20000
+spring.datasource.hikari.idle-timeout=300000
+spring.datasource.hikari.max-lifetime=1200000
+spring.datasource.hikari.leak-detection-threshold=30000
+
+# =========================
+# JPA / HIBERNATE
+# =========================
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+spring.jpa.open-in-view=false
+
+# =========================
+# SESSION / COOKIE (HttpOnly JSESSIONID)
+# =========================
+server.servlet.session.cookie.http-only=true
+server.servlet.session.cookie.same-site=lax
+# Enable in production (served over HTTPS):
+# server.servlet.session.cookie.secure=true
+
+# =========================
+# FILE UPLOAD
+# =========================
+app.upload.dir=uploads
+spring.servlet.multipart.max-file-size=50MB
+spring.servlet.multipart.max-request-size=55MB
+
+# =========================
+# FRONTEND
+# =========================
+app.frontend.url=${FRONTEND_URL:http://localhost:5173}
+
+# =========================
+# SSO (OAUTH2) - activate by providing credentials
+# Provide via environment variables SSO_CLIENT_ID / SSO_CLIENT_SECRET, or paste
+# them below. While absent, the app runs with session login only.
+# Register this redirect URI in the Google Cloud Console:
+#   http://localhost:8080/login/oauth2/code/google
+# =========================
+sso.client-id=${SSO_CLIENT_ID:}
+sso.client-secret=${SSO_CLIENT_SECRET:}

@@ -1,0 +1,270 @@
+# Dernek Haber ve Duyuru Yönetim Sistemi
+
+## Proje Hakkında
+
+Bu proje, bir derneğin web sitesinde yayınlanacak **Haberler** ve **Duyurular** içeriklerinin yönetilmesi amacıyla geliştirilmektedir.
+
+Sistem iki farklı kullanıcı rolüne sahiptir:
+
+* **Admin:** Haber ve duyuruları yönetebilir.
+* **Kullanıcı:** Yayınlanan haber ve duyuruları görüntüleyebilir.
+
+Proje, verilen ödev şartnamesine uygun olarak geliştirilmekte olup modern yazılım geliştirme prensipleri dikkate alınacaktır.
+
+---
+
+# Kullanılan Teknolojiler
+
+## Backend
+
+* Java
+* Spring Boot
+* Spring Data JPA (Hibernate)
+* Spring Security
+* Session Based Authentication
+* HttpOnly Cookie (JSESSIONID)
+* PostgreSQL
+* Maven
+
+## Frontend
+
+* React
+* TypeScript
+* React Router
+* Axios
+
+---
+
+# Kullanıcı Rolleri
+
+## Admin
+
+Admin kullanıcıları aşağıdaki işlemleri gerçekleştirebilir.
+
+### Haber Yönetimi
+
+* Haber ekleme
+* Haber güncelleme
+* Haber silme
+* Haber listeleme
+
+### Duyuru Yönetimi
+
+* Duyuru ekleme
+* Duyuru güncelleme
+* Duyuru silme
+* Duyuru listeleme
+* Duyuru resmi yükleme
+
+---
+
+## Kullanıcı
+
+Kullanıcılar aşağıdaki işlemleri gerçekleştirebilir.
+
+### Haberler
+
+* Haberleri listeleyebilir.
+* Bir habere tıklandığında detay popup (Modal) açılır.
+* Popup içerisinde;
+
+  * Haber başlığı
+  * Haber içeriği
+  * Geçerlilik tarihi
+  * Haber linki
+    görüntülenir.
+
+### Duyurular
+
+* Duyuruları listeleyebilir.
+* Duyuru görsellerini görüntüleyebilir.
+
+---
+
+# Kimlik Doğrulama
+
+Sistemde tek bir giriş ekranı bulunmaktadır.
+
+Kullanıcı sisteme e-posta ve şifresi ile giriş yapacaktır.
+
+Başarılı giriş sonrasında kullanıcının rolü kontrol edilir.
+
+* ADMIN kullanıcıları Admin Paneline yönlendirilir.
+* USER kullanıcıları Kullanıcı Paneline yönlendirilir.
+
+Kimlik doğrulama işlemleri Spring Security kullanılarak Session tabanlı gerçekleştirilecektir.
+
+Oturum bilgisi HttpOnly Cookie (JSESSIONID) ile yönetilecektir.
+
+EK olarak sso ile giriş de seçeneği de ekleyelim.
+
+---
+
+# Entity Yapısı
+
+Proje şartnamesine uygun olarak Haber ve Duyuru entity'leri ortak bir **Etkinlik (Base Entity)** sınıfından kalıtım alacaktır.
+
+```text
+                 Etkinlik
+-------------------------------------------------
+id
+konu
+icerik
+gecerlilikTarihi
+-------------------------------------------------
+                ▲
+                │
+        ┌───────┴────────┐
+        │                │
+      Haber           Duyuru
+   haberLinki          resim
+```
+
+Hibernate üzerinde **InheritanceType.SINGLE_TABLE** stratejisi kullanılacaktır.
+
+Tüm etkinlikler tek bir veritabanı tablosunda tutulacaktır.
+
+Tabloda hangi kaydın Haber, hangisinin Duyuru olduğu ayırt edilebilmesi için discriminator alanı kullanılacaktır.
+
+---
+
+# Veritabanı
+
+## Etkinlik
+
+| Alan             | Açıklama                      |
+| ---------------- | ----------------------------- |
+| id               | Primary Key                   |
+| event_type       | Haber / Duyuru tipi           |
+| konu             | Başlık                        |
+| icerik           | İçerik                        |
+| gecerlilikTarihi | Geçerlilik tarihi             |
+| haberLinki       | Haberlere ait bağlantı adresi |
+| resim            | Duyurulara ait resim yolu     |
+
+Notlar:
+
+* Resimler veritabanında tutulmayacaktır.
+* Dosyalar sunucu üzerindeki dosya sistemine kaydedilecektir.
+* Veritabanında yalnızca resmin dosya yolu saklanacaktır.
+
+---
+
+# Güvenlik
+
+Sistemde rol tabanlı yetkilendirme uygulanacaktır.
+
+### ADMIN
+
+* Haber ekleyebilir.
+* Haber güncelleyebilir.
+* Haber silebilir.
+* Duyuru ekleyebilir.
+* Duyuru güncelleyebilir.
+* Duyuru silebilir.
+
+### USER
+
+* Haberleri görüntüleyebilir.
+* Duyuruları görüntüleyebilir.
+
+---
+
+# Design Pattern
+
+Ödev şartnamesi gereği projede en az bir adet Design Pattern kullanılmıştır.
+
+**Kullanılan desen: Factory Pattern** (`factory/EventFactory.java`).
+
+`Event` soyut sınıfından türeyen `News` (Haber) ve `Duyuru` nesnelerinin
+oluşturma mantığı tek bir noktada (fabrika sınıfında) toplanmıştır. Böylece:
+
+* Nesne oluşturma detayları servis katmanından soyutlanmıştır.
+* `NewsService` ve `DuyuruService` yalnızca fabrikayı çağırarak nesne üretir; kod tekrarı önlenir (DRY).
+* Yeni bir `Event` alt tipi eklendiğinde değişiklik tek noktada kalır (Open/Closed Principle).
+
+---
+
+# Proje Hedefleri
+
+Bu proje kapsamında aşağıdaki teknolojilerin birlikte kullanılması hedeflenmektedir.
+
+* Spring Boot ile REST API geliştirme
+* React ile modern kullanıcı arayüzü geliştirme
+* Hibernate Inheritance (Single Table)
+* PostgreSQL veritabanı kullanımı
+* Session tabanlı kimlik doğrulama
+* Rol tabanlı yetkilendirme
+* Dosya yükleme işlemleri
+* Katmanlı mimari
+* Design Pattern kullanımı
+* Git tabanlı sürüm kontrolü
+
+---
+
+# Ödev Gereksinimlerinin Karşılanması
+
+| Gereksinim                   | Durum |
+| ---------------------------- | ----- |
+| Spring Boot                  | ✅     |
+| Hibernate                    | ✅     |
+| PostgreSQL                   | ✅     |
+| React + TypeScript           | ✅     |
+| Haber CRUD                   | ✅     |
+| Duyuru CRUD                  | ✅     |
+| Haber Popup Detay            | ✅     |
+| Haber Linki                  | ✅     |
+| Duyuru Resmi (Dosya Sistemi) | ✅     |
+| Tek Tablo (SINGLE_TABLE)     | ✅     |
+| Base Entity (Etkinlik)       | ✅     |
+| Design Pattern               | ✅     |
+| Git ile Versiyon Kontrol     | ✅     |  buna ekle işte bu session id cookieli httponly işerlini buraya ejle
+
+
+🔐 Kimlik Doğrulama (Session + HttpOnly Cookie)
+
+Sistemde tek bir giriş ekranı bulunmaktadır.
+
+Kullanıcı sisteme e-posta ve şifresi ile giriş yapacaktır.
+
+Başarılı giriş sonrasında kullanıcının rolü kontrol edilir:
+
+ADMIN kullanıcıları Admin Paneline yönlendirilir
+USER kullanıcıları Kullanıcı Paneline yönlendirilir
+
+Kimlik doğrulama işlemleri Spring Security kullanılarak Session tabanlı authentication ile gerçekleştirilecektir.
+
+🍪 Session & HttpOnly Cookie Mekanizması
+
+Bu projede JWT kullanılmayacaktır.
+
+Bunun yerine Spring Security’nin varsayılan yapısı olan:
+
+✔️ JSESSIONID tabanlı session yönetimi kullanılacaktır.
+
+📌 Çalışma Mantığı
+Kullanıcı login olduğunda server tarafında session oluşturulur
+Session bir ID ile temsil edilir: JSESSIONID
+Bu ID client’a cookie olarak gönderilir
+Cookie özellikleri:
+HttpOnly: true   → JavaScript erişemez
+Secure: true     → HTTPS üzerinde çalışır (production)
+Path: /
+🔒 Güvenlik Avantajları
+
+Bu yapı sayesinde:
+
+Token çalınma riski (XSS) azalır
+Session server tarafında tutulur
+Logout işlemi kolaydır
+Spring Security ile doğal uyum sağlanır
+CSRF koruması kolay uygulanabilir
+🌐 Frontend (React) Entegrasyonu
+
+React tarafında istekler cookie ile birlikte gönderilir:
+
+axios.post("http://localhost:8080/auth/login", data, {
+  withCredentials: true
+});
+
+Tüm HTTP isteklerinde JSESSIONID otomatik olarak backend’e iletilir.
